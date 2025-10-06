@@ -1,8 +1,8 @@
-// src/pages/mysertifico/SignInPage.jsx
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import axios from 'axios'; 
 import SignInForm from '../../../components/auth/SignInForm';
-import logo from '../../../assets/images/logos/logo.png'; // Adjust the path as necessary
+import logo from '../../../assets/images/logos/logo.png';
 
 const SignIn = () => {
     const navigate = useNavigate();
@@ -16,11 +16,6 @@ const SignIn = () => {
     const [generalError, setGeneralError] = useState('');
     const [isSuccess, setIsSuccess] = useState(false);
 
-    // Dummy registered users for client-side validation (replace with actual backend check)
-    const registeredUsers = {
-        'admin@mysertifico.com': 'password123',
-        'user@example.com': 'securepass',
-    };
 
     const handleChange = (e) => {
         const { name, value, type, checked } = e.target;
@@ -28,63 +23,66 @@ const SignIn = () => {
             ...prev,
             [name]: type === 'checkbox' ? checked : value,
         }));
-        setErrors((prev) => ({ ...prev, [name]: '' })); // Clear error on change
+        setErrors((prev) => ({ ...prev, [name]: '' }));
         if (generalError) {
             setGeneralError('');
         }
     };
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
         setLoading(true);
         setGeneralError('');
         setIsSuccess(false);
+        setErrors({}); // Clear previous errors
 
+        // Basic frontend validation 
         let newErrors = {};
-        let isValid = true;
+        if (!formData.email.trim()) newErrors.email = 'Email address is required.';
+        if (!formData.password) newErrors.password = 'Password is required.';
 
-        // Validate Email
-        if (!formData.email.trim()) {
-            newErrors.email = 'Email address is required.';
-            isValid = false;
-        } else if (!/^\S+@\S+\.\S+$/.test(formData.email)) {
-            newErrors.email = 'Please enter a valid email address.';
-            isValid = false;
-        } else if (!registeredUsers[formData.email.toLowerCase()]) {
-            newErrors.email = 'This email is not registered. Please sign up.';
-            isValid = false;
-        }
-
-        // Validate Password
-        if (!formData.password) {
-            newErrors.password = 'Password is required.';
-            isValid = false;
-        } else if (registeredUsers[formData.email.toLowerCase()] && registeredUsers[formData.email.toLowerCase()] !== formData.password) {
-            newErrors.password = 'Incorrect password. Please try again.';
-            isValid = false;
-        }
-
-        setErrors(newErrors);
-
-        setTimeout(() => {
+        if (Object.keys(newErrors).length > 0) {
+            setErrors(newErrors);
             setLoading(false);
+            return;
+        }
+        
+        try {
+            const response = await axios.post('http://127.0.0.1:3000/api/auth/login', {
+                email: formData.email,
+                password: formData.password,
+            });
 
-            if (isValid) {
-                if (formData.rememberMe) {
-                    localStorage.setItem('rememberedEmail', formData.email);
-                } else {
-                    localStorage.removeItem('rememberedEmail');
-                }
-                setIsSuccess(true);
-                setTimeout(() => {
-                    navigate('/dashboard');
-                }, 1000);
+            // Assuming a successful login returns a token
+            const { token } = response.data; 
+
+            // Save the token to localStorage for session management
+            localStorage.setItem('authToken', token);
+
+            if (formData.rememberMe) {
+                localStorage.setItem('rememberedEmail', formData.email);
             } else {
-                if (newErrors.email || newErrors.password) {
-                    setGeneralError('Please correct the error and try again.');
-                }
+                localStorage.removeItem('rememberedEmail');
             }
-        }, 1000);
+
+            setIsSuccess(true);
+            setTimeout(() => {
+                navigate('/dashboard');
+            }, 1000);
+
+        } catch (error) {
+            //  Handle errors from the backend 
+            if (error.response && error.response.data && error.response.data.message) {
+                // Display the specific error message from the server
+                setGeneralError(error.response.data.message);
+            } else {
+                // Handle network errors or other unexpected issues
+                setGeneralError('An unexpected error occurred. Please try again.');
+            }
+        } finally {
+            // Ensure loading is always turned off 
+            setLoading(false);
+        }
     };
 
     return (
