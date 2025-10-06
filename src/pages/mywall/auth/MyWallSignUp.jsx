@@ -37,6 +37,8 @@ const MyWallSignUp = () => {
 
     const [registrationSuccess, setRegistrationSuccess] = useState(false);
     const [passwordError, setPasswordError] = useState('');
+    const [isLoading, setIsLoading] = useState(false);
+    const [error, setError] = useState('');
 
     const handleChange = (e) => {
         const { name, value } = e.target;
@@ -45,54 +47,60 @@ const MyWallSignUp = () => {
             [name]: value,
         }));
 
-        // Clear password error when user types in either password field
         if (name === 'password' || name === 'confirmPassword') {
             setPasswordError('');
         }
     };
 
-    /* when integration with backend is ready, need to add [error,setError] or something like that
-    const [isLoading, setIsLoading] = useState(false);
-
-    const handleSubmit = async (e) => {
-    e.preventDefault();
-    setIsLoading(true); // Start loading
-
-    try {
-      await fetch('/api/submit', {
-        method: 'POST',
-        body: JSON.stringify(formData),
-      });
-      // Handle success (e.g., clear form, show success message)
-    } catch (error) {
-      // Handle error (e.g., show error message)
-    } finally {
-      setIsLoading(false); // End loading
-    }
-    };
-    */
-
     const handleSubmit = async (e) => {
         e.preventDefault();
 
-        // Check if passwords match
         if (formData.password !== formData.confirmPassword) {
             setPasswordError('Passwords do not match');
             return;
         }
 
-        // Clear any existing errors
         setPasswordError('');
+        setError('');
+        setIsLoading(true);
 
-        // Simulate API call
-        console.log('MyWall registration submitted.');
-        setRegistrationSuccess(true);
+        try {
+            const requestBody = {
+                full_name: formData.fullName,
+                email: formData.email,
+                password: formData.password,
+                app_name: "mywall",
+                role_name: "Personal",
+                country: formData.country,
+            };
+
+            const response = await fetch('http://127.0.0.1:3000/api/auth/signup', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(requestBody),
+            });
+
+            const data = await response.json();
+
+            if (response.ok && data.status === 'success') {
+                setRegistrationSuccess(true);
+                console.log('MyWall registration successful:', data);
+            } else {
+                setError(data.message || 'Registration failed');
+            }
+        
+        } catch (err) {
+            console.error('Registration error:', err);
+            setError('Network error. Please check your connection and try again');
+        } finally {
+            setIsLoading(false);
+        }
     };
     
     return (
         <div className="bg-gray-100 dark:bg-gray-900 transition-colors duration-300">
-
-
             <div className="flex items-center justify-center min-h-screen p-4">
                 <div className="relative flex flex-col m-6 space-y-8 bg-white dark:bg-gray-800 shadow-2xl rounded-2xl md:flex-row md:space-y-0">
                     {/* Left Side */}
@@ -105,7 +113,6 @@ const MyWallSignUp = () => {
                                 e.target.src = 'https://placehold.co/800x1200/134E4A/ffffff?text=MyWall';
                             }}
                         />
-                        {/* Gradient overlay */}
                         <div className="absolute inset-0 bg-gradient-to-t from-primary-mywall-900 to-transparent opacity-90 md:rounded-l-2xl"></div>
                         <div className="absolute bottom-10 left-10 text-white">
                             <h2 className="text-4xl font-bold font-poppins">MyWall</h2>
@@ -115,19 +122,18 @@ const MyWallSignUp = () => {
 
                     {/* Right Side */}
                     <div className="w-full md:w-1/2 p-8 md:p-12 rounded-r-2xl md:rounded-l-none rounded-2xl">
-                        {/* Theme Toggle 
-                        <div className="absolute top-6 right-6">
-                            <button 
-                                onClick={onThemeToggle}
-                                className="text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg p-2 text-xl"
-                            >
-                                <i className={`ri-moon-line ${theme === 'dark' ? 'hidden' : 'block'}`}></i>
-                                <i className={`ri-sun-line ${theme === 'dark' ? 'block' : 'hidden'}`}></i>
-                            </button>
-                        </div> */}
-
                         <h2 className="font-bold text-3xl text-gray-800 dark:text-white">Create Your MyWall</h2>
                         <p className="text-sm font-normal text-gray-600 dark:text-gray-400 mb-4">Your lifelong digital wall for all your certificates.</p>
+
+                        {/* Error Message */}
+                        {error && !registrationSuccess && (
+                            <div className="flex items-center p-4 mb-4 text-sm text-red-800 rounded-lg bg-red-50 dark:bg-gray-700 dark:text-red-400" role="alert">
+                                <i className="ri-error-warning-line mr-3"></i>
+                                <div>
+                                    <span className="font-medium">Error:</span> {error}
+                                </div>
+                            </div>
+                        )}
 
                         {/* Success Message */}
                         {registrationSuccess && (
@@ -139,6 +145,7 @@ const MyWallSignUp = () => {
                             </div>
                         )}
 
+                        {/* Form - Hidden after success */}
                         {!registrationSuccess && (
                             <form onSubmit={handleSubmit} className="space-y-5">
                                 <div>
@@ -241,9 +248,10 @@ const MyWallSignUp = () => {
                                 
                                 <button 
                                     type="submit"
-                                    className="w-full bg-accent text-white py-3 rounded-lg font-semibold hover:bg-accent-hover transition-colors"
+                                    disabled={isLoading}
+                                    className="w-full bg-accent text-white py-3 rounded-lg font-semibold hover:bg-accent-hover transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
-                                    Create MyWall Account
+                                    {isLoading ? 'Creating Account...' : 'Create MyWall Account'}
                                 </button>
                             </form>
                         )}
