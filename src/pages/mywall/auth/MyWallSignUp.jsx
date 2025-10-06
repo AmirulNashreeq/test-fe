@@ -84,7 +84,7 @@ const MyWallSignUp = () => {
 
             const data = await response.json();
 
-            if (response.ok && data.status === 'success') {
+            if (response.ok) {
                 setRegistrationSuccess(true);
                 console.log('MyWall registration successful:', data);
             } else {
