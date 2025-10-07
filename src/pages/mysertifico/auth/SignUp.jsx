@@ -1,6 +1,7 @@
 // src/pages/mysertifico/SignUpPage.jsx
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import axios from 'axios';
 import Stepper from '../../../components/auth/Stepper';
 import AdminDetailsForm from '../../../components/auth/AdminDetailsForm';
 import OrganizationDetailsForm from '../../../components/auth/OrganizationDetailsForm';
@@ -23,6 +24,7 @@ const SignUp = () => {
     const [modalType, setModalType] = useState('');
     const [isButtonDisabled, setIsButtonDisabled] = useState(false); // For final registration button
     const [registrationSuccess, setRegistrationSuccess] = useState(false);
+    const [isSubmitting, setIsSubmitting] = useState(false); // For loading state on final submit
 
     const steps = [
         { title: 'Admin Details' },
@@ -31,11 +33,11 @@ const SignUp = () => {
 
     // Effect to handle country restriction logic and disable button
     useEffect(() => {
-        if (formData.country === 'ID') {
+        if (formData.country === 'Indonesia') {
             setIsModalOpen(true);
             setModalType('indonesia');
             setIsButtonDisabled(true);
-        } else if (formData.country === 'ZZ') {
+        } else if (['Singapore', 'Australia', 'Brunei'].includes(formData.country)) {
             setIsModalOpen(true);
             setModalType('others');
             setIsButtonDisabled(true);
@@ -83,19 +85,38 @@ const SignUp = () => {
         setErrors({}); // Clear errors when going back
     };
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
-        // Final submission logic
         if (isButtonDisabled) {
-            // Modal should already be open, just prevent submission
             return;
         }
 
-        // Simulate API call
-        console.log('Final Form Data:', formData);
-        // In a real app, you'd send this to your backend
-        // On success:
-        setRegistrationSuccess(true);
+        setErrors({});
+        setIsSubmitting(true);
+
+        try {
+            const response = await axios.post('http://127.0.0.1:3000/api/auth/signup', {
+                full_name: formData.fullName,
+                email: formData.email,
+                password: formData.password,
+                app_name: 'mysertifico',
+                role_name: 'Sertifico Super Admin',
+                organization_name: formData.organizationName,
+                country_name: formData.country,
+            });
+
+            if (response.status === 201) {
+                setRegistrationSuccess(true);
+            }
+        } catch (error) {
+            if (error.response && error.response.data && error.response.data.message) {
+                setErrors({ api: error.response.data.message });
+            } else {
+                setErrors({ api: 'An unexpected error occurred. Please try again.' });
+            }
+        } finally {
+            setIsSubmitting(false);
+        }
     };
 
     const handleCloseModal = () => {
@@ -154,6 +175,7 @@ const SignUp = () => {
                                     errors={errors}
                                     setErrors={setErrors}
                                     setIsButtonDisabled={setIsButtonDisabled} // Pass setter for button disablement
+                                    isSubmitting={isSubmitting} // Pass submitting state
                                 />
                             )}
                         </>

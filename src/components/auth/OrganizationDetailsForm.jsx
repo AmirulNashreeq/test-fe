@@ -3,15 +3,15 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import AuthInputField from './AuthInputField';
 
-const OrganizationDetailsForm = ({ formData, handleChange, handleSubmit, handlePrevStep, setErrors, errors }) => {
+const OrganizationDetailsForm = ({ formData, handleChange, handleSubmit, handlePrevStep, setErrors, errors, isSubmitting }) => {
     const [countryMessage, setCountryMessage] = useState({ text: '', type: '' }); // type: 'indonesia' or 'others'
     const [isButtonDisabled, setIsButtonDisabled] = useState(false);
 
     useEffect(() => {
-        if (formData.country === 'ID') {
+        if (formData.country === 'Indonesia') {
             setCountryMessage({ text: 'Our service for Indonesia will be available shortly. Please check back later.', type: 'indonesia' });
             setIsButtonDisabled(true);
-        } else if (formData.country === 'ZZ') {
+        } else if (['Singapore', 'Australia', 'Brunei'].includes(formData.country)) {
             setCountryMessage({ text: 'Currently, our service is not available in the selected country. We are expanding our reach continuously.', type: 'others' });
             setIsButtonDisabled(true);
         } else {
@@ -83,9 +83,11 @@ const OrganizationDetailsForm = ({ formData, handleChange, handleSubmit, handleP
                             }`}
                     >
                         <option value="">-- Select Country --</option>
-                        <option value="MY">Malaysia</option>
-                        <option value="ID">Indonesia</option>
-                        <option value="ZZ">Others</option>
+                        <option value="Malaysia">Malaysia</option>
+                        <option value="Indonesia">Indonesia</option>
+                        <option value="Singapore">Singapore</option>
+                        <option value="Australia">Australia</option>
+                        <option value="Brunei">Brunei</option>
                     </select>
                     <i className="ri-arrow-down-s-line absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"></i>
                 </div>
@@ -116,6 +118,12 @@ const OrganizationDetailsForm = ({ formData, handleChange, handleSubmit, handleP
             </div>
             {errors.terms && <p className="text-red-500 text-xs -mt-2">{errors.terms}</p>}
 
+            {errors.api && (
+                <div className="text-red-500 text-sm text-center mt-4">
+                    {errors.api}
+                </div>
+            )}
+
             <div className="flex space-x-4">
                 <button
                     type="button"
@@ -127,11 +135,17 @@ const OrganizationDetailsForm = ({ formData, handleChange, handleSubmit, handleP
                 <button
                     type="submit"
                     id="complete-registration-button"
-                    className={`w-1/2 flex justify-center items-center gap-2 py-3 px-4 border border-transparent rounded-lg shadow-sm text-lg font-medium text-white transition-colors ${isButtonDisabled ? 'bg-gray-400 cursor-not-allowed' : 'bg-primary hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary'
+                    className={`w-1/2 flex justify-center items-center gap-2 py-3 px-4 border border-transparent rounded-lg shadow-sm text-lg font-medium text-white transition-colors ${isButtonDisabled || isSubmitting ? 'bg-primary cursor-not-allowed' : 'bg-primary hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary'
                         }`}
-                    disabled={isButtonDisabled}
+                    disabled={isButtonDisabled || isSubmitting}
                 >
-                    Complete Registration
+                    {isSubmitting ? (
+                        <>
+                            <i className="ri-loader-4-line animate-spin"></i> Submitting...
+                        </>
+                    ) : (
+                        'Complete Registration'
+                    )}
                 </button>
             </div>
         </form>
