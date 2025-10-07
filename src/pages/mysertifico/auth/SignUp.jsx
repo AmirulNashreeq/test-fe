@@ -24,6 +24,7 @@ const SignUp = () => {
     const [modalType, setModalType] = useState('');
     const [isButtonDisabled, setIsButtonDisabled] = useState(false); // For final registration button
     const [registrationSuccess, setRegistrationSuccess] = useState(false);
+    const [isSubmitting, setIsSubmitting] = useState(false); // For loading state on final submit
 
     const steps = [
         { title: 'Admin Details' },
@@ -32,11 +33,11 @@ const SignUp = () => {
 
     // Effect to handle country restriction logic and disable button
     useEffect(() => {
-        if (formData.country === 'ID') {
+        if (formData.country === 'Indonesia') {
             setIsModalOpen(true);
             setModalType('indonesia');
             setIsButtonDisabled(true);
-        } else if (formData.country === 'ZZ') {
+        } else if (['Singapore', 'Australia', 'Brunei'].includes(formData.country)) {
             setIsModalOpen(true);
             setModalType('others');
             setIsButtonDisabled(true);
@@ -91,6 +92,7 @@ const SignUp = () => {
         }
 
         setErrors({});
+        setIsSubmitting(true);
 
         try {
             const response = await axios.post('http://127.0.0.1:3000/api/auth/signup', {
@@ -112,6 +114,8 @@ const SignUp = () => {
             } else {
                 setErrors({ api: 'An unexpected error occurred. Please try again.' });
             }
+        } finally {
+            setIsSubmitting(false);
         }
     };
 
@@ -171,6 +175,7 @@ const SignUp = () => {
                                     errors={errors}
                                     setErrors={setErrors}
                                     setIsButtonDisabled={setIsButtonDisabled} // Pass setter for button disablement
+                                    isSubmitting={isSubmitting} // Pass submitting state
                                 />
                             )}
                         </>
