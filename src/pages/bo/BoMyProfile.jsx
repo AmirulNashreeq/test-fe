@@ -5,16 +5,20 @@ import Toast from '../../components/common/Toast';
 
 const BoMyProfile = () => {
     const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-    const [fullName, setFullName] = useState('Fikri Nabil');
     const [toast, setToast] = useState({ message: '', type: '', show: false });
+
+    // variables for API handling
+    const [fullName, setFullName] = useState('');
+    const [email, setEmail] = useState('');
+    const [roleName, setRoleName] = useState('');
+    const [isLoading, setIsLoading] = useState(false);
 
     const showToast = (message, type) => {
         setToast({ message, type, show: true });
     };
 
-    // This useEffect is for simulating the DOMContentLoaded event from the original HTML
     useEffect(() => {
-        // You could perform initial data fetching here if needed
+        
     }, []);
 
     const handleProfileFormSubmit = (e) => {
