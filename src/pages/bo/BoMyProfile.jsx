@@ -11,32 +11,45 @@ const BoMyProfile = () => {
     const [fullName, setFullName] = useState('');
     const [email, setEmail] = useState('');
     const [roleName, setRoleName] = useState('');
-    const [isLoading, setIsLoading] = useState(false);
+    const [isLoading, setIsLoading] = useState(true);
 
     const showToast = (message, type) => {
         setToast({ message, type, show: true });
     };
 
     useEffect(() => {
-        
+        const fetchProfileData = async () => {
+            try {
+                const response = await fetch('http://127.0.0.1/api/myprofile', {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                });
+
+                if (!response.ok) {
+                    throw new Error('Failed to fetch profile data');
+                }
+
+                const data = await response.json();
+                setFullName(data.full_Name);
+                setEmail(data.email);
+                setRoleName(data.role_Name);
+
+            } catch (error) {
+                console.error('Error fetching profile data:', error);
+                showToast('Failed to fetch profile data.', 'error');
+            } finally {
+                setIsLoading(false);
+            }
+        };
+
+        fetchProfileData();
     }, []);
 
-    const handleProfileFormSubmit = (e) => {
-        e.preventDefault();
-        const newName = fullName.trim();
+    const handleProfileFormSubmit = async (e) => {
 
-        if (!newName) {
-            showToast('Full name cannot be empty.', 'error');
-            return;
-        }
-
-        // Simulate API call to save profile details
-        console.log('Saving profile details...');
-        setTimeout(() => {
-            showToast('Profile details saved successfully!', 'success');
-            // You might need to update the navbar user name via context or props
-        }, 1500);
-    };
+    }
 
     // Toggle sidebar for all screen sizes
     const toggleSidebar = () => {
