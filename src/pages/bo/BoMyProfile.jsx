@@ -25,7 +25,7 @@ const BoMyProfile = () => {
                     method: 'GET',
                     headers: {
                         'Content-Type': 'application/json',
-                        
+                        'Authorization': `Bearer ${localStorage.getItem('authToken')}`
                     },
                 });
 
@@ -64,6 +64,7 @@ const BoMyProfile = () => {
                 method: 'PATCH',
                 headers: {
                     'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${localStorage.getItem('authToken')}`
                 },
                 body: JSON.stringify({
                     full_name: newName
