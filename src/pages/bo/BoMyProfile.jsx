@@ -12,6 +12,7 @@ const BoMyProfile = () => {
     const [email, setEmail] = useState('');
     const [roleName, setRoleName] = useState('');
     const [isLoading, setIsLoading] = useState(true);
+    const [isSaving, setIsSaving] = useState(false);
 
     const showToast = (message, type) => {
         setToast({ message, type, show: true });
@@ -20,10 +21,11 @@ const BoMyProfile = () => {
     useEffect(() => {
         const fetchProfileData = async () => {
             try {
-                const response = await fetch('http://127.0.0.1/api/myprofile', {
+                const response = await fetch('http://127.0.0.1:3000/api/myprofile', {
                     method: 'GET',
                     headers: {
                         'Content-Type': 'application/json',
+                        
                     },
                 });
 
@@ -32,9 +34,9 @@ const BoMyProfile = () => {
                 }
 
                 const data = await response.json();
-                setFullName(data.full_Name);
-                setEmail(data.email);
-                setRoleName(data.role_Name);
+                setFullName(data.full_name || '');
+                setEmail(data.email || '');
+                setRoleName(data.role_name || 'N/A');
 
             } catch (error) {
                 console.error('Error fetching profile data:', error);
@@ -48,8 +50,40 @@ const BoMyProfile = () => {
     }, []);
 
     const handleProfileFormSubmit = async (e) => {
+        e.preventDefault();
+        const newName = fullName.trim();
 
-    }
+        if (!newName) {
+            showToast('Full name cannot be empty.', 'error');
+            return;
+        }
+
+        setIsSaving(true);
+        try {
+            const response = await fetch('http://127.0.0.1:3000/api/myprofile', {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    full_name: newName
+                }),
+            });
+
+            if (!response.ok) {
+                throw new Error('Failed to update profiel');
+            }
+
+            const data = await response.json();
+            showToast(data.message || 'Profile details saved successfully!', 'success');
+
+        } catch (error) {
+            console.error('Error updating profile:', error);
+            showToast('Failed to update profile.', 'error');
+        } finally {
+            setIsSaving(false);
+        }
+    };
 
     // Toggle sidebar for all screen sizes
     const toggleSidebar = () => {
@@ -89,16 +123,17 @@ const BoMyProfile = () => {
                                                 id="full-name"
                                                 value={fullName}
                                                 onChange={(e) => setFullName(e.target.value)}
+                                                disabled={isLoading || isSaving}
                                                 className="mt-1 block w-full px-4 py-2.5 text-gray-900 dark:text-white border border-gray-400 dark:border-gray-500 rounded-md shadow-sm focus:border-primary focus:ring-primary bg-white dark:bg-gray-700"
                                             />
                                         </div>
                                         <div>
                                             <label htmlFor="email" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Email Address</label>
-                                            <input type="email" id="email" value="fikri.nabil@example.com" disabled className="mt-1 block w-full px-4 py-2.5 text-gray-900 dark:text-white border border-gray-400 dark:border-gray-500 rounded-md shadow-sm bg-gray-100 dark:bg-gray-700/50 cursor-not-allowed" />
+                                            <input type="email" id="email" value={email} disabled className="mt-1 block w-full px-4 py-2.5 text-gray-900 dark:text-white border border-gray-400 dark:border-gray-500 rounded-md shadow-sm bg-gray-100 dark:bg-gray-700/50 cursor-not-allowed" />
                                         </div>
                                         <div>
                                             <label htmlFor="role" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Role</label>
-                                            <input type="text" id="role" value="Super Admin" disabled className="mt-1 block w-full px-4 py-2.5 text-gray-900 dark:text-white border border-gray-400 dark:border-gray-500 rounded-md shadow-sm bg-gray-100 dark:bg-gray-700/50 cursor-not-allowed" />
+                                            <input type="text" id="role" value={roleName} disabled className="mt-1 block w-full px-4 py-2.5 text-gray-900 dark:text-white border border-gray-400 dark:border-gray-500 rounded-md shadow-sm bg-gray-100 dark:bg-gray-700/50 cursor-not-allowed" />
                                         </div>
                                         <div className="pt-2 text-right">
                                             <button type="submit" className="bg-primary text-white font-semibold py-2 px-6 rounded-lg hover:bg-primary-dark transition-colors">Save Changes</button>
