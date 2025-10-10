@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
+import apiClient from '../../api/axiosConfig'; // Adjust the import path as needed
 import BoSidebar from '../../components/bo/BoSidebar';
 import BoNavbar from '../../components/bo/BoNavbar';
 import BoUsersTable from '../../components/bo/BoUsersTable';
@@ -7,35 +8,20 @@ import BoConfirmationModal from '../../components/bo/BoConfirmationModal';
 import BoAddUserModal from '../../components/bo/BoAddUserModal';
 import BoSearchInput from '../../components/bo/BoSearchInput';
 
-const initialUserData = [
-    { id: 301, name: 'Masta Rob', email: 'rob@webapp.studio', role: 'Super Admin', dateJoined: '2023-01-01', status: 'Active' },
-    { id: 302, name: 'Ali bin Abu', email: 'ali@webapp.studio', role: 'Admin', dateJoined: '2023-02-15', status: 'Active' },
-    { id: 303, name: 'Jane Doe', email: 'jane@webapp.studio', role: 'Manager', dateJoined: '2023-03-10', status: 'Inactive' },
-    { id: 304, name: 'Siti Saleha', email: 'siti@webapp.studio', role: 'Admin', dateJoined: '2023-04-05', status: 'Active' },
-    { id: 305, name: 'David Copperfield', email: 'david@webapp.studio', role: 'Manager', dateJoined: '2023-05-20', status: 'Active' },
-    { id: 306, name: 'Aisyah Humaira', email: 'aisyah@webapp.studio', role: 'Admin', dateJoined: '2023-06-18', status: 'Active' },
-    { id: 307, name: 'John Smith', email: 'john@webapp.studio', role: 'Admin', dateJoined: '2023-07-01', status: 'Inactive' },
-    { id: 308, name: 'Emily White', email: 'emily@webapp.studio', role: 'Manager', dateJoined: '2023-08-10', status: 'Active' },
-    { id: 309, name: 'Michael Brown', email: 'michael@webapp.studio', role: 'Super Admin', dateJoined: '2023-09-05', status: 'Active' },
-    { id: 310, name: 'Sarah Green', email: 'sarah@webapp.studio', role: 'Admin', dateJoined: '2023-10-22', status: 'Inactive' },
-    { id: 311, name: 'Chris Black', email: 'chris@webapp.studio', role: 'Manager', dateJoined: '2023-11-11', status: 'Active' },
-    { id: 312, name: 'Jessica Blue', email: 'jessica@webapp.studio', role: 'Admin', dateJoined: '2023-12-01', status: 'Active' },
-];
-
 const itemsPerPage = 10;
 
-// Role hierarchy for sorting (lower number = higher priority)
 const roleHierarchy = {
-    'Super Admin' : 2,
-    'Admin' : 3,
-    'Manager' : 1,
-}
+    'Super Admin': 1,
+    'Admin': 2,
+    'Manager': 3,
+};
 
 const BoUsers = () => {
-    // Correctly initialize and manage sidebar state
     const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-
-    const [userData, setUserData] = useState(initialUserData);
+    const [userData, setUserData] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState(null);
+    const [totalFilteredItems, setTotalFilteredItems] = useState(0);
     const [searchTerm, setSearchTerm] = useState('');
     const [searchInput, setSearchInput] = useState('');
     const [selectedRole, setSelectedRole] = useState('all');
@@ -46,52 +32,98 @@ const BoUsers = () => {
     const [modalConfig, setModalConfig] = useState({});
     const [userToUpdateId, setUserToUpdateId] = useState(null);
 
-    // Filter and paginate users whenever dependencies change
-    useEffect(() => {
-        const filteredData = userData.filter(user => {
-            const matchesSearch = user.name.toLowerCase().includes(searchTerm.toLowerCase()) || user.email.toLowerCase().includes(searchTerm.toLowerCase());
-            const matchesRole = selectedRole === 'all' || user.role === selectedRole;
-            return matchesSearch && matchesRole;
-        });
-
-        // Sort by role hierarchy first, then by name
-        const sortedData = filteredData.sort((a, b) => {
-            // 999 is default priority (extremely low priority)
-            const roleComparison = (roleHierarchy[a.role] || 999) - (roleHierarchy[b.role] || 999);
-            if (roleComparison !== 0) {
-                return roleComparison;
+    const fetchUsers = useCallback(async (page, query = '') => {
+        setLoading(true);
+        setError(null);
+        try {
+            let url = `/bo/bo-users?page=${page}&limit=${itemsPerPage}`;
+            if (query) {
+                url = `/bo/bo-users/search?q=${query}&page=${page}&limit=${itemsPerPage}`;
             }
-            // If roles are the same, sort by name
+
+            const response = await apiClient.get(url);
+            const usersArray = response.data.data || [];
+
+            if (!Array.isArray(usersArray)) {
+                throw new Error("Invalid data format received from server.");
+            }
+
+            const mappedData = usersArray.map(user => ({
+                id: user.user_id,
+                name: user.full_name,
+                email: user.email,
+                role: user.Roles && user.Roles.length > 0 ? user.Roles[0].role_name : 'No Role',
+                dateJoined: new Date(user.createdAt).toLocaleDateString(),
+                status: user.is_active ? 'Active' : 'Inactive',
+            }));
+
+            setUserData(mappedData);
+            setTotalFilteredItems(response.data.pagination.totalItems);
+        } catch (err) {
+            setError('Failed to fetch users. Please try again later.');
+            console.error(err);
+            setUserData([]);
+        } finally {
+            setLoading(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        fetchUsers(currentPage, searchTerm);
+    }, [currentPage, searchTerm, fetchUsers]);
+
+    useEffect(() => {
+        let processedData = [...userData];
+        if (selectedRole !== 'all') {
+            processedData = processedData.filter(user => user.role === selectedRole);
+        }
+        processedData.sort((a, b) => {
+            const roleComparison = (roleHierarchy[a.role] || 999) - (roleHierarchy[b.role] || 999);
+            if (roleComparison !== 0) return roleComparison;
             return a.name.localeCompare(b.name);
         });
-
-        const startIndex = (currentPage - 1) * itemsPerPage; // This line is not part of the original selection
-        const endIndex = startIndex + itemsPerPage; // This line is not part of the original selection
-        setDisplayedUsers(sortedData.slice(startIndex, endIndex)); // This line is not part of the original selection
-    }, [userData, searchTerm, selectedRole, currentPage]);
-
-    // Reset to first page when filters change
-    useEffect(() => {
-        setCurrentPage(1);
-    }, [searchTerm, selectedRole]);
-
-    const handleRoleChange = (e) => {
-        setSelectedRole(e.target.value);
-    };
+        setDisplayedUsers(processedData);
+    }, [userData, selectedRole]);
 
     const handlePageChange = (page) => {
         setCurrentPage(page);
     };
 
+    const handleSearchSubmit = () => {
+        setSearchTerm(searchInput);
+        setCurrentPage(1);
+    };
+
+    const handleClearSearch = () => {
+        setSearchInput('');
+        setSearchTerm('');
+        setCurrentPage(1);
+    };
+
+    // UPDATED to send the country_name
+    const handleAddUser = async ({ fullName, email, role }) => {
+        try {
+            await apiClient.post('/bo/bo-users', {
+                full_name: fullName,
+                email: email,
+                role_name: role,
+            });
+            setIsAddUserModalOpen(false);
+            // Fetch the page where the new user might appear (usually the first or last)
+            fetchUsers(1, '');
+        } catch (err) {
+            console.error('Failed to add user:', err);
+            // Optionally, you can pass an error message back to the modal
+        }
+    };
+
     const handleToggleStatus = (userId) => {
         const user = userData.find(u => u.id === userId);
         if (!user) return;
-
         setUserToUpdateId(userId);
         const isActivating = user.status === 'Inactive';
-
         setModalConfig({
-            iconClass: isActivating ? 'ri-checkbox-circle-line text-green-600 dark:text-green-400' : 'ri-close-circle-line text-red-600 dark:text-red-400',
+            iconClass: isActivating ? 'ri-checkbox-circle-line text-green-600' : 'ri-close-circle-line text-red-600',
             title: isActivating ? 'Activate User?' : 'Deactivate User?',
             message: `Are you sure you want to set "${user.name}" to ${isActivating ? 'Active' : 'Inactive'}?`,
             confirmButtonText: isActivating ? 'Yes, Activate' : 'Yes, Deactivate',
@@ -100,16 +132,16 @@ const BoUsers = () => {
         setIsConfirmationModalOpen(true);
     };
 
-    const confirmStatusChange = () => {
-        setUserData(prevUserData =>
-            prevUserData.map(user =>
-                user.id === userToUpdateId
-                    ? { ...user, status: user.status === 'Active' ? 'Inactive' : 'Active' }
-                    : user
-            )
-        );
-        setIsConfirmationModalOpen(false);
-        setUserToUpdateId(null);
+    const confirmStatusChange = async () => {
+        if (!userToUpdateId) return;
+        try {
+            await apiClient.patch(`/bo/bo-user/${userToUpdateId}/status`);
+            fetchUsers(currentPage, searchTerm);
+        } catch (err) {
+            console.error('Failed to update user status:', err);
+        } finally {
+            closeModal();
+        }
     };
 
     const closeModal = () => {
@@ -117,55 +149,17 @@ const BoUsers = () => {
         setUserToUpdateId(null);
     };
 
-    const handleAddUser = ({ fullName, email, role, status, }) => {
-        const newUser = {
-            id: Date.now(), // Simple unique ID
-            name: fullName,
-            email: email,
-            role: role,
-            dateJoined: new Date().toISOString().slice(0, 10),
-            status: status,
-        };
-        setUserData(prevUserData => [newUser, ...prevUserData]);
-    };
-
-    const totalFilteredItems = userData.filter(user => {
-        const matchesSearch = user.name.toLowerCase().includes(searchTerm.toLowerCase()) || user.email.toLowerCase().includes(searchTerm.toLowerCase());
-        const matchesRole = selectedRole === 'all' || user.role === selectedRole;
-        return matchesSearch && matchesRole;
-    }).length;
-
-    const toggleSidebar = () => {
-        setIsSidebarOpen(!isSidebarOpen);
-    };
-
-    //For BoSearchInput variables
-    const handleSearchSubmit = () => {
-    setSearchTerm(searchInput);
-    setCurrentPage(1); // Reset to first page when searching
-    };
-
-    const handleClearSearch = () => {
-    setSearchInput('');
-    setSearchTerm('');
-    setCurrentPage(1);
-    };
+    const toggleSidebar = () => setIsSidebarOpen(!isSidebarOpen);
 
     return (
-        <div className="flex min-h-screen bg-bo-bg-light dark:bg-bo-bg-dark transition-colors duration-300">
-            {/* Sidebar component with state management props */}
+        <div className="flex min-h-screen bg-bo-bg-light dark:bg-bo-bg-dark">
             <BoSidebar isOpen={isSidebarOpen} onClose={toggleSidebar} />
             {isSidebarOpen && (
-                <div
-                    id="sidebar-overlay"
-                    className="fixed inset-0 bg-black bg-opacity-50 z-40"
-                    onClick={toggleSidebar}
-                ></div>
+                <div className="fixed inset-0 bg-black bg-opacity-50 z-40 lg:hidden" onClick={toggleSidebar}></div>
             )}
 
-            <div id="main-content" className={`flex-grow transition-all duration-300 ease-in-out ${isSidebarOpen ? 'lg:ml-64' : 'lg:ml-0'}`}>
-                {/* Navbar component with state management prop */}
-                <BoNavbar onSidebarToggle={() => setIsSidebarOpen(!isSidebarOpen)} headerTitle="Staff Management" />
+            <div className={`flex-grow transition-all duration-300 ${isSidebarOpen ? 'lg:ml-64' : ''}`}>
+                <BoNavbar onSidebarToggle={toggleSidebar} headerTitle="Staff Management" />
 
                 <main className="p-6 sm:p-8">
                     <div className="max-w-7xl mx-auto">
@@ -176,7 +170,6 @@ const BoUsers = () => {
                             </div>
                             <div>
                                 <button
-                                    id="add-user-button"
                                     className="bg-primary text-white font-semibold py-2 px-4 rounded-lg shadow-md hover:bg-primary-dark transition-colors flex items-center gap-2"
                                     onClick={() => setIsAddUserModalOpen(true)}
                                 >
@@ -197,37 +190,36 @@ const BoUsers = () => {
                                     activeSearchTerm={searchTerm}
                                     className="w-full md:w-auto"
                                 />
-                                {/*<div className="relative w-full md:w-80">
-                                    <i className="ri-search-line absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
-                                    <input
-                                        type="text"
-                                        id="search-input"
-                                        placeholder="Search by name or email..."
-                                        className="w-full pl-10 pr-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-bo-bg-light dark:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-primary text-gray-900 dark:text-white"
-                                        value={searchTerm}
-                                        onChange={handleSearchChange}
-                                    />
-                                </div>*/}
                                 <select
                                     id="role-filter"
                                     className="w-full md:w-auto py-2 px-4 border border-gray-300 dark:border-gray-600 rounded-lg bg-bo-bg-light dark:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-primary text-gray-900 dark:text-white"
                                     value={selectedRole}
-                                    onChange={handleRoleChange}
+                                    onChange={(e) => setSelectedRole(e.target.value)}
                                 >
                                     <option value="all">All Roles</option>
-                                    <option value="Super Admin">Admin</option>
-                                    <option value="Admin">Super Admin</option>
+                                    <option value="Super Admin">Super Admin</option>
+                                    <option value="Admin">Admin</option>
                                     <option value="Manager">Manager</option>
                                 </select>
                             </div>
-                            <BoUsersTable users={displayedUsers} onToggleStatus={handleToggleStatus} />
+
+                            {loading ? (
+                                <div className="text-center py-16">Loading users...</div>
+                            ) : error ? (
+                                <div className="text-center py-16 text-red-500">{error}</div>
+                            ) : (
+                                <BoUsersTable users={displayedUsers} onToggleStatus={handleToggleStatus} />
+                            )}
+
                             <div className="p-4 border-t border-gray-200 dark:border-gray-700 flex justify-center">
-                                <BoPagination
-                                    currentPage={currentPage}
-                                    totalItems={totalFilteredItems}
-                                    itemsPerPage={itemsPerPage}
-                                    onPageChange={handlePageChange}
-                                />
+                                {!loading && totalFilteredItems > 0 && (
+                                    <BoPagination
+                                        currentPage={currentPage}
+                                        totalItems={totalFilteredItems}
+                                        itemsPerPage={itemsPerPage}
+                                        onPageChange={handlePageChange}
+                                    />
+                                )}
                             </div>
                         </div>
                     </div>
@@ -237,11 +229,7 @@ const BoUsers = () => {
             <BoConfirmationModal
                 isOpen={isConfirmationModalOpen}
                 onClose={closeModal}
-                title={modalConfig.title}
-                message={modalConfig.message}
-                iconClass={modalConfig.iconClass}
-                confirmButtonText={modalConfig.confirmButtonText}
-                confirmButtonClass={modalConfig.confirmButtonClass}
+                {...modalConfig}
                 onConfirm={confirmStatusChange}
             />
             <BoAddUserModal
