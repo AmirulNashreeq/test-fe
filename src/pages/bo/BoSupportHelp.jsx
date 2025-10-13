@@ -201,34 +201,41 @@ const BoSupportHelp = () => {
 
         try {
             const replyData = {
-                reply: replyMessage.trim(),
-                status: formatBackendStatus(markStatus)
+                replyMessage: replyMessage.trim(),
+                status: formatBackendStatus(markStatus),
             };
 
-            await api.patch(`/support/${selectedTicket.id}/reply`, replyData);
-            await fetchTickets();
+            const response = await api.patch(`/support/${selectedTicket.id}/reply`, replyData);
 
-            const now = new Date();
-            const repliedBy = "Admin";
-            const formattedDate = now.toLocaleDateString('en-GB', {
-                day: '2-digit',
-                month: 'long',
-                year: 'numeric'
-            });
-            const formattedTime = now.toLocaleTimeString('en-US', {
-                hour: '2-digit',
-                minute: '2-digit',
-                hour12: true
-            });
+            if (response.data && response.data.success) {
+                const updatedTicket = response.data.data;
 
-            const successMsg = `Reply sent successfully!\nBy: ${repliedBy} on ${formattedDate} at ${formattedTime}`;
-            showToastNotification(successMsg);
+                // Update the ticket in the local state instead of re-fetching
+                setTicketData(prevTickets =>
+                    prevTickets.map(ticket =>
+                        ticket.id === updatedTicket.id
+                            ? {
+                                ...ticket,
+                                status: formatStatus(updatedTicket.status),
+                                updatedAt: updatedTicket.updatedAt,
+                            }
+                            : ticket
+                    )
+                );
 
-            closeModal();
+                // Use the success message from the API response
+                showToastNotification(response.data.message);
+                closeModal();
+
+            } else {
+                throw new Error(response.data?.message || 'An unknown error occurred while sending the reply.');
+            }
+
         } catch (error) {
             console.error('Error sending reply:', error);
-            setReplyError(true);
-            showToastNotification('Failed to send reply. Please try again.');
+            const errorMessage = error.response?.data?.message || error.message || 'Failed to send reply. Please try again.';
+            showToastNotification(errorMessage);
+            setReplyError(true); // Keep modal open to show error context
         } finally {
             setReplyLoading(false);
         }
