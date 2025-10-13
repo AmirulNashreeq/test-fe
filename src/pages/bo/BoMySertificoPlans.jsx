@@ -44,6 +44,36 @@ const BoMySertificoPlans = () => {
 
     const countryName = countryMap[countryCode] || "Error, Unknown Country";
 
+    useEffect(() => {
+        const fetchMySertificoPlans = async () => {
+            try {
+                const response = await fetch('http://127.0.0.1:3000/api/plans/MySertifico', {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${localStorage.getItem('authToken')}`
+                    },
+                });
+
+                if (!response.ok) {
+                    throw new Error('Failed to fetch mysertifico plans data');
+                }
+
+                const data = await response.json();
+                setPlanName(data.plan_name || '');
+                setPrice(data.price || '');
+                setPricePerToken(data.price_pertoken || '');
+                setSubscription(data.subscription || '');
+                setTokenAllocation(data.token_allocation || '');
+                setStatus(data.status || '');
+                setCountryCode(data.country_code || '');
+            } catch (error) {
+                console.error('Error fetching mysertifico plans data:', error);
+                
+            }
+        }
+
+    });
 
     // Modal States
     const [isPlanModalOpen, setIsPlanModalOpen] = useState(false);
