@@ -25,6 +25,26 @@ const BoMySertificoPlans = () => {
     const [countryFilter, setCountryFilter] = useState('all');
     const [currentPage, setCurrentPage] = useState(1);
 
+    // API handling variables
+    const [planName, setPlanName] = useState('');
+    const [price, setPrice] = useState('');
+    const [pricePerToken, setPricePerToken] = useState('');
+    const [subscription, setSubcription] = useState('');
+    const [tokenAllocation, setTokenAllocation] = useState('');
+    const [status, setStatus] = useState('');
+    const [countryCode, setCountryCode] = useState('');
+    const [isLoading, setIsLoading] = useState(true);
+    const [isSaving, setIsSaving] = useState(false);
+
+    const countryMap = {
+        "MY": "Malaysia",
+        "ID": "Indonesia",
+        "SG": "Singapore"
+    };
+
+    const countryName = countryMap[countryCode] || "Error, Unknown Country";
+
+
     // Modal States
     const [isPlanModalOpen, setIsPlanModalOpen] = useState(false);
     const [editingPlan, setEditingPlan] = useState(null); // null for 'add' mode, plan object for 'edit' mode
@@ -234,13 +254,12 @@ const PlansTable = ({ plans, onEdit, onDelete, page }) => {
                     <thead className="text-xs text-gray-700 uppercase bg-gray-50 dark:bg-gray-700 dark:text-gray-400">
                         <tr>
                             <th className="px-6 py-3">#</th>
-                            <th className="px-6 py-3">Country Code</th>
-                            <th className="px-6 py-3">Plan</th>
-                            <th className="px-6 py-3">Topup Price</th>
-                            <th className="px-6 py-3">Price Per Token</th>
-                            <th className="px-6 py-3">Tokens</th>
+                            <th className="px-6 py-3">Plan Name</th>
+                            <th className="px-6 py-3">Country</th>
+                            <th className="px-6 py-3">Price Per Topup</th>
+                            <th className="px-6 py-3">Token Allocation</th>
                             <th className="px-6 py-3">Status</th>
-                            <th className="px-6 py-3 text-right">Actions</th>
+                            <th className="px-6 py-3 text-right">Action</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -259,7 +278,6 @@ const PlansTable = ({ plans, onEdit, onDelete, page }) => {
 };
 
 const PlanRowDesktop = ({ plan, index, onEdit, onDelete }) => {
-    const tokens = Math.floor(plan.price / plan.pricePerToken);
     const statusClass = plan.status === 'Active'
         ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300'
         : 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300';
@@ -267,11 +285,10 @@ const PlanRowDesktop = ({ plan, index, onEdit, onDelete }) => {
     return (
         <tr className="border-b dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600/20">
             <td className="px-6 py-4 text-gray-600 dark:text-gray-300">{index + 1}</td>
-            <td className="px-6 py-4 font-medium text-gray-900 dark:text-white">{plan.countryCode}</td>
-            <td className="px-6 py-4 text-gray-600 dark:text-gray-300">{plan.planName}</td>
-            <td className="px-6 py-4 text-gray-600 dark:text-gray-300">{plan.currency} {plan.price.toLocaleString()}</td>
-            <td className="px-6 py-4 text-gray-600 dark:text-gray-300">{plan.currency} {plan.pricePerToken.toFixed(2)}</td>
-            <td className="px-6 py-4 text-gray-600 dark:text-gray-300">{tokens.toLocaleString()}</td>
+            <td className="px-6 py-4 font-medium text-gray-900 dark:text-white">{plan.planName}</td>
+            <td className="px-6 py-4 text-gray-600 dark:text-gray-300">{plan.country}</td>
+            <td className="px-6 py-4 text-gray-600 dark:text-gray-300">{plan.pricePerTopup} {plan.price.toLocaleString()}</td>
+            <td className="px-6 py-4 text-gray-600 dark:text-gray-300">{plan.tokenAllocation.toLocaleString()}</td>
             <td className="px-6 py-4">
                 <span className={`px-2 py-1 text-xs font-semibold rounded-full ${statusClass}`}>{plan.status}</span>
             </td>
