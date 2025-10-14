@@ -54,7 +54,7 @@ const SignIn = () => {
             });
 
             // Assuming a successful login returns a token
-            const { token } = response.data; 
+            const token = response.data.token;
 
             // Save the token to localStorage for session management
             localStorage.setItem('authToken', token);

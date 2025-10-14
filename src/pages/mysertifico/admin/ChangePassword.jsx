@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import axios from 'axios';
 import Sidebar from '../../../components/mysertifico/Sidebar';
 import DashboardNavbar from '../../../components/mysertifico/DashboardNavbar';
 
@@ -10,13 +11,14 @@ const ChangePassword = ({ theme, onThemeToggle }) => {
     const [isSuccess, setIsSuccess] = useState(false);
     const [isError, setIsError] = useState(false);
     const [errorMessage, setErrorMessage] = useState('');
+    const [isLoading, setIsLoading] = useState(false); 
 
     // State variables for password visibility
     const [showCurrentPassword, setShowCurrentPassword] = useState(false);
     const [showNewPassword, setShowNewPassword] = useState(false);
     const [showConfirmNewPassword, setShowConfirmNewPassword] = useState(false);
 
-    // Password validate function
+    // Password validate function 
     const validatePassword = (password) => {
         const minLength = 8;
         const hasSymbols = /[@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/.test(password);
@@ -56,7 +58,8 @@ const ChangePassword = ({ theme, onThemeToggle }) => {
         return { strength, errors, isValid: errors.length === 0 }
     };
 
-    const handleSubmit = (e) => {
+    // handleSubmit function to use axios 
+    const handleSubmit = async (e) => {
         e.preventDefault();
         setIsSuccess(false);
         setIsError(false);
@@ -80,7 +83,6 @@ const ChangePassword = ({ theme, onThemeToggle }) => {
             return;
         }
 
-        // Validate new password using the validatePassword function
         const newPasswordValidation = validatePassword(newPassword);
         if (!newPasswordValidation.isValid) {
             setIsError(true);
@@ -88,21 +90,57 @@ const ChangePassword = ({ theme, onThemeToggle }) => {
             return;
         }
 
-        // Simulate an API call to change the password
-        console.log('Changing password...');
-        setTimeout(() => {
-            console.log('Password changed successfully!');
+        setIsLoading(true); // Set loading to true before API call
+
+        try {
+            // Get the auth token from where you stored it (e.g., localStorage)
+            const token = localStorage.getItem('authToken'); 
+            
+            if (!token) {
+                setIsError(true);
+                setErrorMessage('Authentication error. Please log in again.');
+                setIsLoading(false);
+                return;
+            }
+
+            const payload = {
+                currentPassword,
+                newPassword,
+                newConfirmPassword: confirmNewPassword,
+            };
+
+            const headers = {
+                'Authorization': `Bearer ${token}`,
+            };
+
+            // --- API call using axios ---
+            await axios.post(
+                'http://127.0.0.1:3000/api/auth/change-password',
+                payload,
+                { headers }
+            );
+
+            // --- Handle Success ---
             setIsSuccess(true);
             // Clear form fields
             setCurrentPassword('');
             setNewPassword('');
             setConfirmNewPassword('');
-        }, 1500);
+
+        } catch (error) {
+            // --- Handle Error ---
+            setIsError(true);
+            // Use the error message from the backend if available, otherwise show a generic one
+            const backendErrorMessage = error.response?.data?.message;
+            setErrorMessage(backendErrorMessage || 'An unexpected error occurred. Please try again.');
+        } finally {
+            setIsLoading(false); // Set loading to false after API call is complete
+        }
     };
+
 
     // Calculate password strength for display
     const passwordStrength = newPassword ? validatePassword(newPassword).strength : 0;
-    // const newPasswordErrors = newPassword ? validatePassword(newPassword).errors : [];
 
     // Toggle sidebar for all screen sizes
     const toggleSidebar = () => {
@@ -204,10 +242,8 @@ const ChangePassword = ({ theme, onThemeToggle }) => {
                                                 <i className={`ri-${showNewPassword ? 'eye' : 'eye-off'}-line`}></i>
                                             </button>
                                         </div>
-                                        {/* Password Strength Indicator and Requirements */}
                                         {newPassword && (
                                             <div className="mt-2">
-                                                {/* Password Strength Bar */}
                                                 <div className='flex justify-between items-center mb-1'>
                                                     <span className='text-xs font-medium text-gray-700 dark:text-gray-200'>Password Strength</span>
                                                     <span className={`text-xs font-medium ${strengthInfo.color}`}>
@@ -220,8 +256,6 @@ const ChangePassword = ({ theme, onThemeToggle }) => {
                                                         style={{ width: `${passwordStrength}%` }}
                                                     ></div>
                                                 </div>
-
-                                                {/* Password Requirements */}
                                                 <div className="mt-2 text-xs text-gray-500 dark:text-gray-400">
                                                     <div className="space-y-1">
                                                         <div className="font-medium text-gray-700 dark:text-gray-200">Password must contain at least:</div>
@@ -272,9 +306,10 @@ const ChangePassword = ({ theme, onThemeToggle }) => {
                                     <button
                                         type="submit"
                                         id="change-password-button"
-                                        className="bg-primary text-white font-semibold py-2 px-6 rounded-lg shadow-md hover:bg-primary-dark transition-colors"
+                                        className="bg-primary text-white font-semibold py-2 px-6 rounded-lg shadow-md hover:bg-primary-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                        disabled={isLoading}
                                     >
-                                        Update Password
+                                        {isLoading ? 'Updating...' : 'Update Password'}
                                     </button>
                                 </div>
                             </form>
