@@ -1,56 +1,52 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react'; // <-- FIX IS HERE
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import BoSidebar from '../../components/bo/BoSidebar'; // Assuming you have these components
 import BoNavbar from '../../components/bo/BoNavbar';   // Assuming you have these components
 import BoSearchInput from '../../components/bo/BoSearchInput';
 
-const initialPlanData = [
-    { id: 1, countryCode: 'MY', currency: 'RM', planName: 'Standard Plan', price: 50, pricePerToken: 0.15, status: 'Active' },
-    { id: 2, countryCode: 'MY', currency: 'RM', planName: 'Premium Plan', price: 100, pricePerToken: 0.13, status: 'Active' },
-    { id: 3, countryCode: 'MY', currency: 'RM', planName: 'Pro Plan', price: 200, pricePerToken: 0.10, status: 'Active' },
-    { id: 4, countryCode: 'ID', currency: 'IDR', planName: 'Standard Plan', price: 150000, pricePerToken: 450.45, status: 'Active' },
-    { id: 5, countryCode: 'ID', currency: 'IDR', planName: 'Premium Plan', price: 300000, pricePerToken: 390.11, status: 'Active' },
-    { id: 6, countryCode: 'ID', currency: 'IDR', planName: 'Pro Plan', price: 600000, pricePerToken: 300.00, status: 'Inactive' },
-    { id: 7, countryCode: 'SG', currency: 'SGD', planName: 'Standard Plan', price: 20, pricePerToken: 0.06, status: 'Active' },
-    { id: 8, countryCode: 'SG', currency: 'SGD', planName: 'Premium Plan', price: 40, pricePerToken: 0.05, status: 'Active' },
-    { id: 9, countryCode: 'SG', currency: 'SGD', planName: 'Pro Plan', price: 80, pricePerToken: 0.04, status: 'Active' },
-];
+// REMOVED: Initial hardcoded plan data is no longer needed.
 
 const ITEMS_PER_PAGE = 10;
 
 const BoMySertificoPlans = () => {
     const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-    const [plans, setPlans] = useState(initialPlanData);
+    const [plans, setPlans] = useState([]); // <-- FIX: Initialized as empty array
     const [searchTerm, setSearchTerm] = useState('');
     const [searchInput, setSearchInput] = useState('');
     const [countryFilter, setCountryFilter] = useState('all');
     const [currentPage, setCurrentPage] = useState(1);
 
     // API handling variables
-    const [planName, setPlanName] = useState('');
-    const [price, setPrice] = useState('');
-    const [pricePerToken, setPricePerToken] = useState('');
-    const [subscription, setSubcription] = useState('');
-    const [tokenAllocation, setTokenAllocation] = useState('');
-    const [status, setStatus] = useState('');
-    const [countryCode, setCountryCode] = useState('');
-    const [isLoading, setIsLoading] = useState(true);
-    const [isSaving, setIsSaving] = useState(false);
+    const [isLoading, setIsLoading] = useState(true); // To show loading indicator
+    // REMOVED: Unnecessary individual state variables (planName, price, etc.)
 
+    // --- NEW: Expanded maps for country and currency based on API data ---
     const countryMap = {
         "MY": "Malaysia",
         "ID": "Indonesia",
-        "SG": "Singapore"
+        "SG": "Singapore",
+        "AU": "Australia",
+        "BN": "Brunei"
     };
 
-    const countryName = countryMap[countryCode] || "Error, Unknown Country";
+    const currencyMap = {
+        "MY": "RM",
+        "ID": "IDR",
+        "SG": "SGD",
+        "AU": "AUD",
+        "BN": "BND"
+    };
 
+
+    // --- FIX: useEffect to fetch data from the API ---
     useEffect(() => {
         const fetchMySertificoPlans = async () => {
+            setIsLoading(true);
             try {
                 const response = await fetch('http://127.0.0.1:3000/api/plans/MySertifico', {
                     method: 'GET',
                     headers: {
                         'Content-Type': 'application/json',
+                        // Assuming you store the auth token in localStorage
                         'Authorization': `Bearer ${localStorage.getItem('authToken')}`
                     },
                 });
@@ -59,21 +55,32 @@ const BoMySertificoPlans = () => {
                     throw new Error('Failed to fetch mysertifico plans data');
                 }
 
-                const data = await response.json();
-                setPlanName(data.plan_name || '');
-                setPrice(data.price || '');
-                setPricePerToken(data.price_pertoken || '');
-                setSubscription(data.subscription || '');
-                setTokenAllocation(data.token_allocation || '');
-                setStatus(data.status || '');
-                setCountryCode(data.country_code || '');
+                const result = await response.json();
+
+                // Map API data to the format expected by the frontend components
+                const formattedPlans = result.data.map(plan => ({
+                    id: plan.plan_id,
+                    planName: plan.plan_name,
+                    price: parseFloat(plan.price),
+                    pricePerToken: parseFloat(plan.price_pertoken),
+                    tokenAllocation: plan.token_allocation,
+                    status: plan.status ? 'Active' : 'Inactive',
+                    countryCode: plan.country_code,
+                    country: countryMap[plan.country_code] || plan.country_code,
+                    currency: currencyMap[plan.country_code] || plan.country_code,
+                }));
+
+                setPlans(formattedPlans);
+
             } catch (error) {
                 console.error('Error fetching mysertifico plans data:', error);
-                
+                // Optionally, set an error state here to display a message in the UI
+            } finally {
+                setIsLoading(false);
             }
-        }
-
-    });
+        };
+        fetchMySertificoPlans();
+    }, []); // Empty dependency array ensures this runs only once on component mount
 
     // Modal States
     const [isPlanModalOpen, setIsPlanModalOpen] = useState(false);
@@ -81,7 +88,7 @@ const BoMySertificoPlans = () => {
     const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
     const [planToDelete, setPlanToDelete] = useState(null);
 
-    // Memoized filtering logic
+    // Memoized filtering logic (operates on the fetched data)
     const filteredPlans = useMemo(() => {
         return plans.filter(plan => {
             const matchesSearch = plan.planName.toLowerCase().includes(searchTerm.toLowerCase());
@@ -103,7 +110,7 @@ const BoMySertificoPlans = () => {
         setCurrentPage(1);
     }, [searchTerm, countryFilter]);
 
-    // --- Handlers ---
+    // --- Handlers (No changes needed for these) ---
     const handleAddPlan = () => {
         setEditingPlan(null);
         setIsPlanModalOpen(true);
@@ -120,20 +127,24 @@ const BoMySertificoPlans = () => {
     };
 
     const confirmDelete = () => {
+        // Note: This only removes the plan from the frontend state.
+        // A real implementation would require a DELETE API call here.
         setPlans(prevPlans => prevPlans.filter(p => p.id !== planToDelete.id));
         setIsConfirmModalOpen(false);
         setPlanToDelete(null);
     };
 
     const handleSavePlan = (formData) => {
+         // Note: This only updates the frontend state.
+        // A real implementation would require a POST (add) or PUT (edit) API call here.
         if (formData.id) { // Edit mode
             setPlans(prevPlans => prevPlans.map(p => p.id === formData.id ? { ...p, ...formData } : p));
         } else { // Add mode
-            const newId = Math.max(...plans.map(p => p.id), 0) + 1;
+            const newId = Math.random().toString(36).substr(2, 9); // Placeholder ID
             const newPlan = {
                 ...formData,
                 id: newId,
-                status: 'Active' // Default status for new plans
+                status: 'Active' // Default status
             };
             setPlans(prevPlans => [...prevPlans, newPlan]);
         }
@@ -151,7 +162,6 @@ const BoMySertificoPlans = () => {
         setCurrentPage(1);
     }
 
-    // Toggle sidebar for all screen sizes
     const toggleSidebar = () => {
         setIsSidebarOpen(!isSidebarOpen);
     };
@@ -190,29 +200,16 @@ const BoMySertificoPlans = () => {
                         <div className="bg-white dark:bg-slate-800 rounded-xl shadow-md">
                             {/* Toolbar: Search & Filter */}
                             <div className="p-4 border-b border-gray-200 dark:border-gray-700 flex flex-col md:flex-row flex-wrap items-center gap-4">
-                                {/* BoSearchInput component */}
-                                    <BoSearchInput
-                                        value={searchInput}
-                                        onChange={setSearchInput}
-                                        onSearch={handleSearchSubmit}
-                                        onClear={handleClearSearch}
-                                        placeholder="Search by plan name..."
-                                        activeSearchTerm={searchTerm}
-                                        className="w-full md:w-auto"
-                                    />
+                                <BoSearchInput
+                                    value={searchInput}
+                                    onChange={setSearchInput}
+                                    onSearch={handleSearchSubmit}
+                                    onClear={handleClearSearch}
+                                    placeholder="Search by plan name..."
+                                    activeSearchTerm={searchTerm}
+                                    className="w-full md:w-auto"
+                                />
 
-                                {/*} Previous search input
-                                <div className="relative w-full md:w-80">
-                                    <i className="ri-search-line absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
-                                    <input
-                                        type="text"
-                                        placeholder="Search by plan name..."
-                                        value={searchTerm}
-                                        onChange={(e) => setSearchTerm(e.target.value)}
-                                        className="w-full pl-10 pr-4 py-2.5 text-gray-900 dark:text-white border border-gray-400 dark:border-gray-500 rounded-md bg-gray-50 dark:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-teal-600"
-                                    />
-                                </div>
-                                */}
                                 <select
                                     value={countryFilter}
                                     onChange={(e) => setCountryFilter(e.target.value)}
@@ -222,6 +219,8 @@ const BoMySertificoPlans = () => {
                                     <option value="MY">Malaysia</option>
                                     <option value="ID">Indonesia</option>
                                     <option value="SG">Singapore</option>
+                                    <option value="AU">Australia</option>
+                                    <option value="BN">Brunei</option>
                                 </select>
                             </div>
 
@@ -231,6 +230,7 @@ const BoMySertificoPlans = () => {
                                 onEdit={handleEditPlan}
                                 onDelete={handleDeletePlan}
                                 page={currentPage}
+                                isLoading={isLoading} // <-- Pass loading state
                             />
 
                             {/* Pagination */}
@@ -263,7 +263,18 @@ const BoMySertificoPlans = () => {
 
 // --- Sub-components ---
 
-const PlansTable = ({ plans, onEdit, onDelete, page }) => {
+// --- FIX: PlansTable now handles the loading state ---
+const PlansTable = ({ plans, onEdit, onDelete, page, isLoading }) => {
+    if (isLoading) {
+        return (
+            <div className="text-center py-16">
+                <i className="ri-loader-4-line text-6xl text-gray-400 animate-spin mb-4"></i>
+                <h3 className="text-xl font-semibold text-gray-700 dark:text-gray-200">Loading Plans...</h3>
+                <p className="text-gray-500 dark:text-gray-400 mt-1">Fetching data from the server.</p>
+            </div>
+        );
+    }
+
     if (plans.length === 0) {
         return (
             <div className="text-center py-16">
@@ -317,7 +328,8 @@ const PlanRowDesktop = ({ plan, index, onEdit, onDelete }) => {
             <td className="px-6 py-4 text-gray-600 dark:text-gray-300">{index + 1}</td>
             <td className="px-6 py-4 font-medium text-gray-900 dark:text-white">{plan.planName}</td>
             <td className="px-6 py-4 text-gray-600 dark:text-gray-300">{plan.country}</td>
-            <td className="px-6 py-4 text-gray-600 dark:text-gray-300">{plan.pricePerTopup} {plan.price.toLocaleString()}</td>
+            {/* FIX: Use `plan.currency` instead of non-existent `plan.pricePerTopup` */}
+            <td className="px-6 py-4 text-gray-600 dark:text-gray-300">{plan.currency} {plan.price.toLocaleString()}</td>
             <td className="px-6 py-4 text-gray-600 dark:text-gray-300">{plan.tokenAllocation.toLocaleString()}</td>
             <td className="px-6 py-4">
                 <span className={`px-2 py-1 text-xs font-semibold rounded-full ${statusClass}`}>{plan.status}</span>
@@ -331,7 +343,8 @@ const PlanRowDesktop = ({ plan, index, onEdit, onDelete }) => {
 };
 
 const PlanRowMobile = ({ plan, onEdit, onDelete }) => {
-    const tokens = Math.floor(plan.price / plan.pricePerToken);
+    // --- FIX: Use tokenAllocation from API instead of recalculating ---
+    const tokens = plan.tokenAllocation;
     const statusClass = plan.status === 'Active'
         ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300'
         : 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300';
@@ -371,6 +384,9 @@ const Pagination = ({ currentPage, totalPages, onPageChange }) => {
         </div>
     );
 };
+
+// --- NOTE: The Modal components below do not need changes for the GET request,
+// --- but would need API calls in their `onSave` and `onConfirm` handlers for full functionality.
 
 const PlanModal = ({ isOpen, onClose, onSave, plan }) => {
     const [formData, setFormData] = useState({});
