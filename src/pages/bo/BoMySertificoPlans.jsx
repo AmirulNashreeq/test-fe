@@ -3,8 +3,6 @@ import BoSidebar from '../../components/bo/BoSidebar'; // Assuming you have thes
 import BoNavbar from '../../components/bo/BoNavbar';   // Assuming you have these components
 import BoSearchInput from '../../components/bo/BoSearchInput';
 
-// REMOVED: Initial hardcoded plan data is no longer needed.
-
 const ITEMS_PER_PAGE = 10;
 
 const BoMySertificoPlans = () => {
@@ -57,7 +55,6 @@ const BoMySertificoPlans = () => {
 
                 const result = await response.json();
 
-                // Map API data to the format expected by the frontend components
                 const formattedPlans = result.data.map(plan => ({
                     id: plan.plan_id,
                     planName: plan.plan_name,
@@ -84,7 +81,7 @@ const BoMySertificoPlans = () => {
 
     // Modal States
     const [isPlanModalOpen, setIsPlanModalOpen] = useState(false);
-    const [editingPlan, setEditingPlan] = useState(null); // null for 'add' mode, plan object for 'edit' mode
+    const [editingPlan, setEditingPlan] = useState(null);
     const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
     const [planToDelete, setPlanToDelete] = useState(null);
 
